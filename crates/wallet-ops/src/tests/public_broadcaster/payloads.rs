@@ -332,3 +332,37 @@ fn public_broadcaster_response_decodes_tx_hash() {
 
     assert_eq!(decoded, PublicBroadcasterResultKind::Submitted { tx_hash });
 }
+
+#[test]
+fn arbitrum_transact_params_carry_the_quoted_gas_price_not_the_contract_bound() {
+    use alloy::sol_types::SolCall;
+    use broadcaster_core::contracts::railgun::transactCall;
+
+    let (mut candidate, _) = sample_public_broadcaster_candidate(9);
+    candidate.chain_id = 42161;
+    let quoted_gas_price = 21_000_000u128;
+
+    assert_eq!(
+        public_broadcaster_bound_min_gas_price(42161, quoted_gas_price),
+        0
+    );
+
+    let params = public_broadcaster_transact_params(
+        &candidate,
+        TransactionRequest::default()
+            .to(address(0x33))
+            .gas_limit(210_000)
+            .input(
+                transactCall {
+                    _transactions: Vec::new(),
+                }
+                .abi_encode()
+                .into(),
+            ),
+        quoted_gas_price,
+        BTreeMap::new(),
+    )
+    .unwrap();
+
+    assert_eq!(params.min_gas_price, Some(U256::from(quoted_gas_price)));
+}
